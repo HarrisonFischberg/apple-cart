@@ -93,8 +93,8 @@ public final class MouseMover {
     @ObservationIgnored private var displays: [CGRect] = []
     @ObservationIgnored private var displayIndex = 0
     @ObservationIgnored private var onDisplaySince = Date.distantPast
-    @ObservationIgnored private var startedAt = Date.distantPast
     @ObservationIgnored private var lastStep = Date.distantPast
+    @ObservationIgnored private var lastIdle: TimeInterval = 0
     @ObservationIgnored private var position = CGPoint.zero
     @ObservationIgnored private var velocity = CGVector.zero
 
@@ -187,7 +187,8 @@ public final class MouseMover {
         let speed = options().speed.pointsPerSecond
         velocity = CGVector(dx: speed * 0.832, dy: speed * 0.555)
         let t = now()
-        startedAt = t; lastStep = t; onDisplaySince = t
+        lastStep = t; onDisplaySince = t
+        lastIdle = driver.secondsSinceInput()
         lastStopReason = nil
         driver.warp(to: position)
         phase = .moving
@@ -225,12 +226,12 @@ public final class MouseMover {
     private func userActed() -> Bool {
         let here = driver.location
         if hypot(here.x - position.x, here.y - position.y) > 2 { return true }
-        // Idle time keeps counting up through a run unless real input resets it below the run's length.
-        return driver.secondsSinceInput() + Self.clockSlack < now().timeIntervalSince(startedAt)
+        // Idle time only grows during a run; any real input resets it, so it is lower than the last reading.
+        // Comparing it with itself (not with our clock) catches input from the very first frame.
+        let idle = driver.secondsSinceInput()
+        defer { lastIdle = idle }
+        return idle < lastIdle
     }
-
-    /// Allowance between the system's idle clock and ours.
-    static let clockSlack: TimeInterval = 0.05
 
     private func end(reason: String?) {
         if phase == .moving || isCountingDown { lastStopReason = reason }

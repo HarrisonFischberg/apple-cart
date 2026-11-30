@@ -20,7 +20,12 @@ final class QuartzPointer: PointerDriver {
     /// default. The mover warps every frame, so when the owner grabbed the mouse it stayed dead for up to a quarter
     /// second. Setting the interval to 0 hands the pointer back at once.
     private static func removeInputPause() {
-        CGEventSource(stateID: .combinedSessionState)?.localEventsSuppressionInterval = 0
+        if let source = CGEventSource(stateID: .combinedSessionState) {
+            source.localEventsSuppressionInterval = 0
+            // And if a pause happens anyway, let the real mouse and keyboard through during it.
+            let all: CGEventFilterMask = [.permitLocalMouseEvents, .permitLocalKeyboardEvents, .permitSystemDefinedEvents]
+            source.setLocalEventsFilterDuringSuppressionState(all, state: .eventSuppressionStateSuppressionInterval)
+        }
         // The setting warps follow. Deprecated but still in CoreGraphics; looked up by name so the deprecation
         // warning (an error in this build) doesn't apply. Nothing happens if a future macOS removes it.
         typealias SetInterval = @convention(c) (CFTimeInterval) -> CGError
