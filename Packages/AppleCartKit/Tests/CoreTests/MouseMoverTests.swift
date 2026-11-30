@@ -101,6 +101,28 @@ private func makeMover(_ p: FakePointer, _ c: RoamClock, _ o: MouseMoverOptions 
         #expect(!m.step() && m.phase == .waiting)
     }
 
+    @Test func inputRightAfterTheStartStopsItAtOnce() {
+        // There is no grace period: a key press one frame in stops it before the next move.
+        let p = FakePointer(), c = RoamClock(), m = makeMover(p, c)
+        m.enable(); p.idle = 300; m.begin()
+        c.advance(1.0 / 60); p.idle = 0
+        let warps = p.warps.count
+        #expect(!m.step() && m.phase == .waiting)
+        #expect(p.warps.count == warps) // the frame that saw the input did not move the pointer
+    }
+
+    @Test func aSmallNudgeOfTheMouseStopsIt() {
+        let p = FakePointer(), c = RoamClock(), m = makeMover(p, c)
+        m.enable(); p.idle = 300; m.begin()
+        c.advance(1.0 / 60); p.idle += 1.0 / 60
+        #expect(m.step())
+        p.location.x += 3 // hardware moves that macOS hasn't reported to the idle clock yet
+        c.advance(1.0 / 60); p.idle += 1.0 / 60
+        let warps = p.warps.count
+        #expect(!m.step())
+        #expect(p.warps.count == warps) // the owner's position is kept, not pulled back
+    }
+
     @Test func blackScreenFollowsTheRun() {
         let p = FakePointer(), c = RoamClock(), m = makeMover(p, c)
         var shown: [Bool] = []

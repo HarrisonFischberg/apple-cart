@@ -221,12 +221,16 @@ public final class MouseMover {
     }
 
     /// The pointer is not where it was put, or real input came in after the run began.
+    /// Checked before every frame's move, so the mover never moves the pointer again once the owner has touched anything.
     private func userActed() -> Bool {
         let here = driver.location
-        if hypot(here.x - position.x, here.y - position.y) > 3 { return true }
-        let running = now().timeIntervalSince(startedAt)
-        return running > 0.5 && driver.secondsSinceInput() + 0.25 < running
+        if hypot(here.x - position.x, here.y - position.y) > 2 { return true }
+        // Idle time keeps counting up through a run unless real input resets it below the run's length.
+        return driver.secondsSinceInput() + Self.clockSlack < now().timeIntervalSince(startedAt)
     }
+
+    /// Allowance between the system's idle clock and ours.
+    static let clockSlack: TimeInterval = 0.05
 
     private func end(reason: String?) {
         if phase == .moving || isCountingDown { lastStopReason = reason }

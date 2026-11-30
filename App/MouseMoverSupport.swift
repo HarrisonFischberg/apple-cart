@@ -8,10 +8,24 @@ import Core
 final class QuartzPointer: PointerDriver {
     var location: CGPoint { CGEvent(source: nil)?.location ?? .zero }
 
+    init() { Self.removeInputPause() }
+
     func warp(to point: CGPoint) {
         CGWarpMouseCursorPosition(point)
-        // Without this, macOS ignores the real mouse for a moment after each warp, and the owner couldn't stop it.
+        // A warp can leave the pointer detached from the mouse until it is re-associated.
         CGAssociateMouseAndMouseCursorPosition(1)
+    }
+
+    /// After a warp, macOS ignores the real mouse and keyboard for the "local events suppression interval", 0.25 s by
+    /// default. The mover warps every frame, so when the owner grabbed the mouse it stayed dead for up to a quarter
+    /// second. Setting the interval to 0 hands the pointer back at once.
+    private static func removeInputPause() {
+        CGEventSource(stateID: .combinedSessionState)?.localEventsSuppressionInterval = 0
+        // The setting warps follow. Deprecated but still in CoreGraphics; looked up by name so the deprecation
+        // warning (an error in this build) doesn't apply. Nothing happens if a future macOS removes it.
+        typealias SetInterval = @convention(c) (CFTimeInterval) -> CGError
+        guard let handle = dlopen(nil, RTLD_NOW), let symbol = dlsym(handle, "CGSetLocalEventsSuppressionInterval") else { return }
+        _ = unsafeBitCast(symbol, to: SetInterval.self)(0)
     }
 
     func displays() -> [CGRect] {
